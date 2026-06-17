@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 环境变量(永远不提交)
+.env
+
+# 数据
+data/docs/*
+data/chroma_db/*
+!data/docs/.gitkeep
+!data/chroma_db/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+
+# 操作系统
+.DS_Store
+Thumbs.db
+
+# 让空目录也被 git 跟踪
+echo. > data/docs/.gitkeep
+echo. > data/chroma_db/.gitkeep

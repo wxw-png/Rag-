@@ -1,0 +1,37 @@
+# =====================================================
+# RAG 知识库 QA - 依赖清单
+# 装法: pip install -r requirements.txt
+# 策略: 用 >= 给 pip 解析空间,避免精确版本互相冲突
+# =====================================================
+
+# ===== Web 框架 =====
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.12   # 文件上传需要
+
+# ===== RAG 核心(LangChain 全家桶) =====
+# 只锁 langchain 主包,其他子包让 pip 自动选兼容版本
+langchain>=0.3.7,<0.4
+langchain-community>=0.3.5
+langchain-chroma>=0.1.4
+langchain-ollama>=0.2.0
+langchain-openai>=0.2.5
+langchain-text-splitters>=0.3.0
+chromadb>=0.5.0
+
+# ===== 文档解析(Day 2 用) =====
+pypdf>=5.0.0               # PDF 解析(轻量,只这一个就够)
+python-docx>=1.1.0         # Word 解析
+# unstructured[md]         # ⏭️ 暂不用,依赖太重(nltk/libreoffice),需要时再装
+
+# ===== 工具 =====
+python-dotenv>=1.0.0
+pydantic>=2.9.0
+
+# ===== 前端 =====
+streamlit>=1.40.0
+requests>=2.32.0
+
+# ===== Day 5 评估(暂注释,Day 5 单独装避免冲突) =====
+# ragas>=0.2.10
+# datasets>=3.0.0
