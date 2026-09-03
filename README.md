@@ -112,10 +112,14 @@ ollama pull bge-m3
 # 3. 配置
 cp .env.example .env            # 编辑填入 DeepSeek API Key
 
-# 4. 启动后端
+# 4. 放入示例文档并向量化入库
+cp examples/*.md data/docs/     # 仓库自带测试文档(员工手册等)
+python quick_ingest.py          # 扫描 data/docs/ 全部入库
+
+# 5. 启动后端
 python -m backend.main          # http://localhost:8765
 
-# 5. 启动前端(新终端)
+# 6. 启动前端(新终端)
 streamlit run frontend/app.py   # http://localhost:8501
 ```
 
@@ -160,6 +164,7 @@ rag-knowledge-qa/
 │   ├── eval_dataset.py   21 条评估集
 │   ├── run_eval.py       主评估脚本
 │   └── run_chunk_experiment.py  chunk_size 对比
+├── examples/             示例文档(拷到 data/docs/ 即可入库)
 ├── Dockerfile.backend
 ├── Dockerfile.frontend
 ├── docker-compose.yml
