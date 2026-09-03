@@ -1,0 +1,103 @@
+# ==============================================================================
+# docker-compose.yml — 一键起前后端两个服务
+# ==============================================================================
+# 起服务: docker-compose up -d          (-d = 后台跑)
+# 看日志: docker-compose logs -f backend
+# 停服务: docker-compose down
+# 停+清volume: docker-compose down -v   (⚠️ 会删向量库数据)
+# ==============================================================================
+
+# compose 文件语法版本(3.8 = 支持所有现代特性, 大部分教程都是 3.x)
+# 注: 新版 docker compose (v2) 已不强制要 version 字段, 但写上兼容老版
+version: "3.8"
+
+# ==============================================================================
+# 定义两个服务(= 两个容器)
+# ==============================================================================
+services:
+
+  # -------- 后端服务 --------
+  backend:
+    # container_name 是给容器起个固定名字, 不写的话 compose 会自动生成
+    # 好处: docker exec -it rag-backend bash 可以直接用这个名字进去
+    container_name: rag-backend
+
+    # 从 Dockerfile.backend 构建镜像
+    #   context: 构建上下文(把这个目录及其子目录发给 Docker daemon 做 build)
+    #   dockerfile: 用哪个 Dockerfile(默认是 "Dockerfile", 我们改了名要显式指定)
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+
+    # 端口映射: "宿主机端口:容器端口"
+    # 8765:8765 = 宿主 8765 → 容器 8765
+    # 浏览器访问 http://localhost:8765/docs 走的是这个映射
+    ports:
+      - "8765:8765"
+
+    # 环境变量注入(生产思维:key 只在运行时给, 不打进镜像)
+    # env_file: 从 .env 文件读所有 KEY=VALUE, 注入到容器环境变量
+    # ⚠️ 前置条件: 项目根目录必须有 .env 文件, 且里面配了 API_KEY / SERVICE_KEY 等
+    env_file:
+      - .env
+
+    # 环境变量覆写(env_file 之后再来一层, 覆盖同名 key)
+    # 关键: Ollama 跑在宿主机上, 容器里的 localhost 不是宿主
+    # host.docker.internal 是 Docker Desktop 提供的魔法域名, 指向宿主机
+    # (Linux 上不生效, 需要在 extra_hosts 里手动配, 见下面 extra_hosts 段)
+    environment:
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+
+    # Linux 兼容(Windows/Mac Docker Desktop 自动支持 host.docker.internal, Linux 要手动加)
+    # host-gateway 是 Docker 20.10+ 引入的特殊值, 会解析为宿主机 IP
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    # 卷挂载: "宿主路径:容器路径"
+    # 把宿主机 ./data 目录挂到容器的 /app/data
+    # 意义:
+    #   1. Chroma 向量库(chroma_db/)在这里, 容器重启数据不丢
+    #   2. 上传的原文件(docs/)在这里, 也不丢
+    # 这就是"应用代码在镜像里, 应用数据在 volume 里"的原则落地
+    volumes:
+      - ./data:/app/data
+
+    # 重启策略: unless-stopped = 除非手动 stop, 否则崩了自动重启
+    # 生产环境常用, 比 always 更克制(不会在你主动停后又自己起来)
+    restart: unless-stopped
+
+  # -------- 前端服务 --------
+  frontend:
+    container_name: rag-frontend
+
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+
+    ports:
+      - "8501:8501"
+
+    # 关键:前端在容器里访问后端, 用 "服务名" 当 hostname
+    # compose 会自动建一个内部 bridge 网络, 把所有 services 塞进去
+    # 网络内 DNS 会把 "backend" 解析成 backend 容器的内部 IP
+    # 所以这里 API_BASE 是 http://backend:8765(不是 localhost, 更不是 host.docker.internal)
+    environment:
+      - API_BASE=http://backend:8765
+
+    # depends_on: 起 frontend 前先起 backend
+    # ⚠️ 注意: 这只保证"backend 容器已启动", 不保证"backend 应用已就绪"
+    # 生产环境要就绪检测得配 healthcheck, Day 4 简化不做
+    depends_on:
+      - backend
+
+    restart: unless-stopped
+
+# ==============================================================================
+# 网络说明(不需要显式定义, compose 会自动建一个默认网络)
+# ==============================================================================
+# 默认行为:
+#   - compose 建一个名为 "<项目名>_default" 的 bridge 网络
+#   - 所有 services 自动加入这个网络
+#   - 网络内 DNS 用服务名互相解析
+# 如果需要自定义(比如接外部网络), 才需要显式的 networks: 段
+# 我们不需要, 用默认即可

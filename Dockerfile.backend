@@ -1,0 +1,61 @@
+# ==============================================================================
+# 后端镜像:FastAPI + LangChain RAG 服务
+# ==============================================================================
+# 构建: docker build -f Dockerfile.backend -t rag-backend .
+#       (-f 指定 Dockerfile 文件, 因为默认名 "Dockerfile" 不带后缀)
+#       (最后的 . 是 "build context" = 拷贝文件的源目录, 这里选根目录)
+# 运行: docker run --rm -p 8765:8765 --env-file .env rag-backend
+# ==============================================================================
+
+# ---------- ① 基础镜像:官方 Python 3.11 精简版 ----------
+# python:3.11-slim = Debian slim + Python 3.11 已装好, 体积 ~120MB
+# 不选 python:3.11 完整版(~1GB)是因为不需要那些编译工具
+# 不选 python:3.11-alpine 是因为 Alpine 用 musl libc, 某些 wheel 装不上要现编,反而慢
+FROM python:3.11-slim
+
+# ---------- ② 工作目录 ----------
+# 之后所有 COPY / RUN / CMD 的相对路径都基于 /app
+# 不存在会自动建, 相当于容器里的 mkdir -p /app && cd /app
+WORKDIR /app
+
+# ---------- ③ 环境变量:让 Python 在容器里行为正确 ----------
+# PYTHONUNBUFFERED=1:  Python 输出不缓冲, 日志立刻可见(不然 docker logs 看不到)
+# PYTHONDONTWRITEBYTECODE=1:  不生成 .pyc 文件, 容器里没意义还占空间
+# PIP_NO_CACHE_DIR=1:  pip 装完不留缓存, 镜像更小
+# PIP_DISABLE_PIP_VERSION_CHECK=1:  跳过版本检查, 构建更快
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# ---------- ④ 先 COPY requirements, 单独装依赖 ----------
+# 这是"层缓存优化"关键步骤(前置课第 3 题):
+#   - requirements.txt 变化频率低 → 单独一层, 缓存命中率高
+#   - 代码变化频率高 → 放最后, 只重跑代码那一层
+# 结果: 改代码时 pip install 秒过, 不用重装几十个包
+COPY requirements.txt .
+
+# ---------- ⑤ 装依赖 ----------
+# --no-cache-dir 再保险一次(和 ENV 里的 PIP_NO_CACHE_DIR 双重保障)
+# 装完这一层就 ~800MB 了(langchain 全家桶 + chromadb + torch 依赖等)
+RUN pip install --no-cache-dir -r requirements.txt
+
+# ---------- ⑥ COPY 应用代码 ----------
+# 放到最后:代码改动只让这一层失效, 不会牵连上面的 pip install 层
+# .dockerignore 会排除 .venv / .git / data / __pycache__ 等垃圾
+COPY backend ./backend
+
+# ---------- ⑦ 暴露端口(声明用途, 不实际映射) ----------
+# EXPOSE 只是"文档级别"的声明, 告诉别人这个容器监听 8765
+# 真正映射到宿主机要靠 docker run -p 或 compose 的 ports 字段
+EXPOSE 8765
+
+# ---------- ⑧ 启动命令 ----------
+# 用 uvicorn 直接起, 不走 backend/main.py 里的 uvicorn.run(...)
+# 原因:
+#   1. main.py 里写死了 host="127.0.0.1"(Day 1 为避 WinError), 容器里必须 0.0.0.0
+#      不然容器外访问不到(容器网卡对外, 127.0.0.1 只对容器自己)
+#   2. main.py 里 reload=True 是开发用, 生产环境不该开
+# 直接命令行覆盖这些参数, 不改 Day 1 的代码
+# JSON 数组格式是推荐写法, 直接 exec 起 uvicorn, 不经过 shell
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8765"]

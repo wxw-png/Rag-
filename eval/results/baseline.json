@@ -1,0 +1,35 @@
+{
+  "tag": "baseline",
+  "top_k": 3,
+  "timestamp": "2026-07-02T21:31:32",
+  "n_answerable": 17,
+  "ragas_scores": {
+    "faithfulness": 0.9642857142857143,
+    "answer_relevancy": 0.9295035044662306,
+    "context_precision": 0.9705882351970587,
+    "context_recall": 1.0
+  },
+  "refusal_rate": 1.0,
+  "refusal_detail": [
+    {
+      "question": "公司提供免费下午茶吗?",
+      "answer": "根据现有资料无法回答。",
+      "correct_refusal": true
+    },
+    {
+      "question": "公司的年终奖是几个月工资?",
+      "answer": "根据现有资料无法回答。",
+      "correct_refusal": true
+    },
+    {
+      "question": "产假有多少天?",
+      "answer": "根据现有资料无法回答。",
+      "correct_refusal": true
+    },
+    {
+      "question": "公司食堂几点开饭?",
+      "answer": "根据现有资料无法回答。",
+      "correct_refusal": true
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+# ==============================================================================
+# 前端镜像:Streamlit UI
+# ==============================================================================
+# 构建: docker build -f Dockerfile.frontend -t rag-frontend .
+# 运行: docker run --rm -p 8501:8501 -e API_BASE=http://host.docker.internal:8765 rag-frontend
+#
+# 和 Dockerfile.backend 结构 90% 相同, 三处差异用【差异】标注:
+#   1. requirements-frontend.txt(前端依赖极少, 单独拆开加快构建)
+#   2. COPY frontend 而不是 backend
+#   3. CMD 启动 streamlit 而不是 uvicorn
+# ==============================================================================
+
+# ---------- ① 基础镜像:同后端, 保持一致性 ----------
+# 用同版本可以让两个镜像共享底层的 python:3.11-slim 层, 节省磁盘和拉取时间
+FROM python:3.11-slim
+
+# ---------- ② 工作目录 ----------
+WORKDIR /app
+
+# ---------- ③ Python 环境优化(同后端)----------
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# ---------- ④ 【差异 1】 单独的前端 requirements ----------
+# 后端 requirements.txt 装了 langchain / chromadb / torch(bge-m3 依赖)一整套(~800MB)
+# 前端只需要 streamlit + requests 两个包(~30MB), 没必要装那一整套
+# 拆开的好处:
+#   - 前端镜像小(~200MB vs 后端 ~1GB), 拉取/推送更快
+#   - 前后端各自的依赖变动不会互相触发对方重装
+# 要新建 requirements-frontend.txt 文件, 下一步就建
+COPY requirements-frontend.txt .
+
+# ---------- ⑤ 装依赖 ----------
+RUN pip install --no-cache-dir -r requirements-frontend.txt
+
+# ---------- ⑥ 【差异 2】 COPY 前端代码 ----------
+# 只拷 frontend/ 目录, backend 代码前端用不到
+COPY frontend ./frontend
+
+# ---------- ⑦ 暴露端口 ----------
+# Streamlit 默认 8501
+EXPOSE 8501
+
+# ---------- ⑧ 【差异 3】 启动 Streamlit ----------
+# 参数解释:
+#   run frontend/app.py                    ← 要跑的 Streamlit 脚本
+#   --server.address=0.0.0.0               ← 同后端, 容器里必须 0.0.0.0 才能对外访问
+#                                            Streamlit 默认 localhost, 容器外访问不到
+#   --server.port=8501                     ← 显式指定, 和 EXPOSE 对齐, 避免误配
+#   --server.headless=true                 ← 关掉 Streamlit 首次启动的"输邮箱订阅"提示
+#                                            没这个参数容器会卡在等待邮箱输入永远起不来
+#                                            (Day 1 手动跑 streamlit 时踩过这个坑)
+#   --browser.gatherUsageStats=false       ← 关掉遥测(容器环境没浏览器, 也不该发)
+CMD ["streamlit", "run", "frontend/app.py", \
+     "--server.address=0.0.0.0", \
+     "--server.port=8501", \
+     "--server.headless=true", \
+     "--browser.gatherUsageStats=false"]

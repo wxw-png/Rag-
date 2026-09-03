@@ -1,0 +1,57 @@
+# =====================================================
+# .dockerignore — 告诉 docker build 哪些文件不进"构建上下文"
+# =====================================================
+# 作用: docker build 会把当前目录整个发给 Docker daemon 做 build context
+#       没这个文件的话, .venv/ 几百 MB、.git/ 几十 MB、chroma_db/ 数据 都会被拷进去
+#       → 构建慢、镜像膨胀、还可能把敏感文件(如 .env)打进镜像
+# =====================================================
+
+# ---------- 虚拟环境(镜像里另装, 不要拷宿主的)----------
+.venv/
+venv/
+env/
+
+# ---------- Python 缓存 ----------
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---------- Git(镜像里不需要版本历史)----------
+.git/
+.gitignore
+
+# ---------- 数据文件(靠 volume 挂载, 不进镜像)----------
+data/chroma_db/
+data/docs/
+
+# ---------- 敏感文件(⚠️ key 不能进镜像)----------
+# 生产用 env_file / secret 在运行时注入
+.env
+.env.local
+*.pem
+*.key
+
+# ---------- IDE / 编辑器 ----------
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ---------- 系统文件 ----------
+.DS_Store
+Thumbs.db
+
+# ---------- Docker 自己(避免 Dockerfile 拷 Dockerfile)----------
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# ---------- 学习/文档目录(镜像里用不到) ----------
+docs/
+tests/
+README.md
